@@ -28,11 +28,16 @@ export function newSalt() {
   return encode(crypto.getRandomValues(new Uint8Array(16)));
 }
 
-export async function deriveKey(password, salt) {
-  const material = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveKey']);
-  return crypto.subtle.deriveKey(
-    { name: 'PBKDF2', salt: decode(salt), iterations, hash: 'SHA-256' },
-    material, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']
+export async function deriveKeyBytes(password, salt) {
+  const material = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveBits']);
+  return new Uint8Array(await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', salt: decode(salt), iterations, hash: 'SHA-256' }, material, 256
+  ));
+}
+
+export function importVaultKey(bytes) {
+  return crypto.subtle.importKey(
+    'raw', bytes, 'AES-GCM', false, ['encrypt', 'decrypt']
   );
 }
 

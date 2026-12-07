@@ -1,8 +1,9 @@
-import { deriveKey, newSalt, openVault, seal, validateEnvelope } from './vault.mjs';
+import { deriveKeyBytes, importVaultKey, newSalt, openVault, seal, validateEnvelope } from './vault.mjs';
 
 const $ = id => document.getElementById(id);
 const tabs = [...document.querySelectorAll('[data-type]')];
 const storageKey = 'encryptedVault';
+const sessionKey = 'vaultUnlock';
 let envelope;
 let pendingBackup;
 let key;
@@ -10,7 +11,7 @@ let entries = [];
 let type = 'note';
 let editingId;
 let busy = false;
-let idleTimer;
+let lockRevision = 0;
 
 function status(message = '') {
   $('status').textContent = message;
@@ -51,7 +52,6 @@ async function run(operation) {
     $('gate').inert = false;
     $('workspace').inert = false;
     $('lock').disabled = false;
-    resetIdle();
   }
 }
 
@@ -77,9 +77,13 @@ function showGate() {
   $('restore-row').hidden = Boolean(envelope);
 }
 
-function resetIdle() {
-  clearTimeout(idleTimer);
-  if (key && !busy) idleTimer = setTimeout(lock, 120_000);
+function showWorkspace(candidate, unlocked) {
+  key = candidate;
+  entries = unlocked;
+  $('gate').hidden = true;
+  $('workspace').hidden = false;
+  $('lock').hidden = false;
+  browse();
 }
 
 function clearEditor() {
@@ -93,7 +97,6 @@ function clearEditor() {
 function lock() {
   key = undefined;
   entries = [];
-  clearTimeout(idleTimer);
   clearEditor();
   $('entries').replaceChildren();
   $('search').value = '';
@@ -167,7 +170,7 @@ async function saveEntries(nextEntries) {
   const next = await seal(nextEntries, key, envelope.salt);
   await commit(next, envelope);
   envelope = next;
-  entries = nextEntries;
+  if (key) entries = nextEntries;
 }
 
 $('unlock-form').addEventListener('submit', event => {
@@ -189,7 +192,10 @@ $('unlock-form').addEventListener('submit', event => {
     }
 
     const salt = source ? validateEnvelope(source).salt : newSalt();
-    const candidate = await deriveKey(password, salt);
+    const bytes = await deriveKeyBytes(password, salt);
+    const candidate = await importVaultKey(bytes);
+    const session = { salt, bytes: Array.from(bytes) };
+    bytes.fill(0);
     let unlocked = [];
     if (source) {
       try {
@@ -204,12 +210,8 @@ $('unlock-form').addEventListener('submit', event => {
       envelope = next;
       pendingBackup = undefined;
     }
-    key = candidate;
-    entries = unlocked;
-    $('gate').hidden = true;
-    $('workspace').hidden = false;
-    $('lock').hidden = false;
-    browse();
+    await chrome.storage.session.set({ [sessionKey]: session });
+    showWorkspace(candidate, unlocked);
   });
 });
 
@@ -244,7 +246,12 @@ for (const tab of tabs) {
 $('search').addEventListener('input', browse);
 $('add').addEventListener('click', () => edit());
 $('cancel').addEventListener('click', () => { status(); browse(); });
-$('lock').addEventListener('click', lock);
+$('lock').addEventListener('click', () => {
+  void run(async () => {
+    await chrome.storage.session.remove(sessionKey);
+    lock();
+  });
+});
 $('reveal').addEventListener('click', () => {
   const show = $('secret').type === 'password';
   $('secret').type = show ? 'text' : 'password';
@@ -303,14 +310,12 @@ $('export').addEventListener('click', () => {
   });
 });
 
-document.addEventListener('pointerdown', resetIdle);
-document.addEventListener('keydown', resetIdle);
-await run(async () => {
-  envelope = await readVault();
-  showGate();
-});
-
 chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'session' && changes[sessionKey] && !changes[sessionKey].newValue) {
+    lockRevision += 1;
+    if (key) lock();
+    return;
+  }
   if (area !== 'local' || !changes[storageKey] || busy) return;
   const next = changes[storageKey].newValue;
   if (sameEnvelope(next, envelope)) return;
@@ -318,4 +323,20 @@ chrome.storage.onChanged.addListener((changes, area) => {
   pendingBackup = undefined;
   lock();
   status('The vault changed in another window.');
+});
+
+await run(async () => {
+  const revision = lockRevision;
+  envelope = await readVault();
+  showGate();
+  const session = (await chrome.storage.session.get(sessionKey))[sessionKey];
+  if (!envelope || !session || session.salt !== envelope.salt) return;
+
+  try {
+    const candidate = await importVaultKey(Uint8Array.from(session.bytes));
+    const unlocked = await openVault(envelope, candidate);
+    if (revision === lockRevision) showWorkspace(candidate, unlocked);
+  } catch {
+    status('Enter your master password to unlock the vault again.');
+  }
 });

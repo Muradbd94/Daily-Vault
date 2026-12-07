@@ -13,7 +13,7 @@ Use **Notes** for dated entries and **Credentials** for website or service detai
 
 ## Storage and backups
 
-Daily Vault uses Web Crypto to encrypt the entire vault with AES-256-GCM before writing it to Chrome local extension storage. It derives a non-exportable key from the master passphrase using PBKDF2-SHA-256 with a random salt and 600,000 iterations. Each save uses a fresh random nonce. The unlock session ends when you close the popup, click **Lock**, or leave the popup idle for two minutes.
+Daily Vault uses Web Crypto to encrypt the entire vault with AES-256-GCM before writing it to Chrome local extension storage. It derives the key from the master passphrase using PBKDF2-SHA-256 with a random salt and 600,000 iterations. Each save uses a fresh random nonce. Chrome keeps the unlock key in memory across popup closures and idle time. Click **Lock** to end the session. Restarting Chrome or reloading, updating, or disabling the extension also ends the session.
 
 The extension has no backend, website permissions, or browser sync. Copied credentials remain on the system clipboard until replaced and may be retained by clipboard history.
 
