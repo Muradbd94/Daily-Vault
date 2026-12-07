@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Daily Vault</title>
+  <link rel="stylesheet" href="popup.css">
+  <script type="module" src="popup.mjs"></script>
+</head>
+<body>
+  <header><h1>Daily Vault</h1><button id="lock" type="button" class="quiet" hidden>Lock</button></header>
+  <main>
+    <section id="gate" hidden>
+      <h2 id="gate-title"></h2>
+      <p id="gate-help"></p>
+      <form id="unlock-form" autocomplete="off">
+        <label>Master password<input id="master" type="password" required spellcheck="false"></label>
+        <label id="confirm-row" hidden>Confirm master password<input id="confirm" type="password" autocomplete="new-password"></label>
+        <button id="unlock" class="primary">Unlock</button>
+      </form>
+      <label id="restore-row" class="backup" hidden>Restore encrypted backup<input id="restore" type="file" accept=".json,application/json"></label>
+    </section>
+    <section id="workspace" hidden>
+      <nav aria-label="Vault sections">
+        <button type="button" data-type="note" aria-pressed="true">Notes</button>
+        <button type="button" data-type="credential" aria-pressed="false">Credentials</button>
+      </nav>
+      <div id="browse">
+        <div class="toolbar">
+          <input id="search" type="search" aria-label="Search entries" placeholder="Search entries">
+          <button id="add" type="button" class="primary">New note</button>
+        </div>
+        <ul id="entries"></ul>
+        <button id="export" type="button" class="quiet">Download encrypted backup</button>
+      </div>
+      <form id="editor" autocomplete="off" hidden>
+        <h2 id="editor-title"></h2>
+        <label>Title<input id="title" required maxlength="160"></label>
+        <label id="date-row">Date<input id="date" type="date"></label>
+        <fieldset id="credential-fields" hidden>
+          <label>Website or service<input id="website" maxlength="500" spellcheck="false"></label>
+          <label>Username or email<input id="username" maxlength="500" spellcheck="false"></label>
+          <label>Password or access key<input id="secret" type="password" autocomplete="new-password" maxlength="4096" spellcheck="false"></label>
+          <div class="actions">
+            <button id="reveal" type="button" aria-pressed="false">Show</button>
+            <button id="copy" type="button">Copy</button>
+          </div>
+        </fieldset>
+        <label>Notes<textarea id="body" rows="5" maxlength="30000"></textarea></label>
+        <div class="actions">
+          <button class="primary">Save</button>
+          <button id="cancel" type="button">Cancel</button>
+          <button id="remove" type="button" class="danger" hidden>Delete</button>
+        </div>
+      </form>
+    </section>
+    <p id="status" role="status"></p>
+  </main>
+</body>
+</html>
