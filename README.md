@@ -7,7 +7,7 @@ Daily Vault is a Chrome extension for dated notes and manually entered passwords
 1. Open `chrome://extensions`.
 2. Turn on **Developer mode** and select **Load unpacked**.
 3. Select this folder, then open **Daily Vault** from Chrome's Extensions menu.
-4. Create a unique master passphrase and confirm it.
+4. Create a unique master password between 8 and 12 characters and confirm it.
 
 Use **Notes** for dated entries and **Credentials** for website or service details, usernames, passwords or access keys. Search notes by title, date or content and credentials by title, site or username. Open an entry to edit or delete it. Credentials are masked by default and can be shown or copied on demand.
 

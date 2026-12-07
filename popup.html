@@ -15,7 +15,7 @@
       <p id="gate-help"></p>
       <form id="unlock-form" autocomplete="off">
         <label>Master password<input id="master" type="password" required spellcheck="false"></label>
-        <label id="confirm-row" hidden>Confirm master password<input id="confirm" type="password" autocomplete="new-password"></label>
+        <label id="confirm-row" hidden>Confirm master password<input id="confirm" type="password" autocomplete="new-password" minlength="8" maxlength="12"></label>
         <button id="unlock" class="primary">Unlock</button>
       </form>
       <label id="restore-row" class="backup" hidden>Restore encrypted backup<input id="restore" type="file" accept=".json,application/json"></label>

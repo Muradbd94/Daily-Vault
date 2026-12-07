@@ -62,11 +62,16 @@ function showGate() {
   $('lock').hidden = true;
   $('gate-title').textContent = creating ? 'Create your vault' : pendingBackup ? 'Unlock your backup' : 'Unlock your vault';
   $('gate-help').textContent = creating
-    ? 'Choose a strong passphrase of at least 12 characters. You will need it to open your vault and backups.'
+    ? 'Choose a master password of 8 to 12 characters. You will need it to open your vault and backups.'
     : pendingBackup ? 'Enter the master password used to create this backup.' : 'Enter your master password to view notes and credentials.';
   $('confirm-row').hidden = !creating;
   $('confirm').required = creating;
-  $('master').minLength = creating ? 12 : 0;
+  $('master').minLength = creating ? 8 : 0;
+  if (creating) {
+    $('master').maxLength = 12;
+  } else {
+    $('master').removeAttribute('maxlength');
+  }
   $('master').autocomplete = creating ? 'new-password' : 'current-password';
   $('unlock').textContent = creating ? 'Create vault' : pendingBackup ? 'Restore vault' : 'Unlock';
   $('restore-row').hidden = Boolean(envelope);
@@ -179,8 +184,8 @@ $('unlock-form').addEventListener('submit', event => {
       throw new Error('The vault changed in another window. Try again.');
     }
     const source = envelope || pendingBackup;
-    if (!source && (password.length < 12 || password !== confirmation)) {
-      throw new Error('Use at least 12 characters and enter the same password twice.');
+    if (!source && (password.length < 8 || password.length > 12 || password !== confirmation)) {
+      throw new Error('Use 8 to 12 characters and enter the same password twice.');
     }
 
     const salt = source ? validateEnvelope(source).salt : newSalt();
