@@ -62,13 +62,13 @@ function showGate() {
   $('lock').hidden = true;
   $('gate-title').textContent = creating ? 'Create your vault' : pendingBackup ? 'Unlock your backup' : 'Unlock your vault';
   $('gate-help').textContent = creating
-    ? 'Choose a master password of 8 to 12 characters. You will need it to open your vault and backups.'
+    ? 'Choose a master password of 4 to 8 characters. You will need it to open your vault and backups.'
     : pendingBackup ? 'Enter the master password used to create this backup.' : 'Enter your master password to view notes and credentials.';
   $('confirm-row').hidden = !creating;
   $('confirm').required = creating;
-  $('master').minLength = creating ? 8 : 0;
+  $('master').minLength = creating ? 4 : 0;
   if (creating) {
-    $('master').maxLength = 12;
+    $('master').maxLength = 8;
   } else {
     $('master').removeAttribute('maxlength');
   }
@@ -97,6 +97,8 @@ function clearEditor() {
 function lock() {
   key = undefined;
   entries = [];
+  $('change-password').reset();
+  $('password-settings').open = false;
   clearEditor();
   $('entries').replaceChildren();
   $('search').value = '';
@@ -173,6 +175,21 @@ async function saveEntries(nextEntries) {
   if (key) entries = nextEntries;
 }
 
+function validateNewPassword(password, confirmation) {
+  if (password.length < 4 || password.length > 8 || password !== confirmation) {
+    throw new Error('Use 4 to 8 characters and enter the same password twice.');
+  }
+}
+
+async function prepareUnlock(password, salt) {
+  const bytes = await deriveKeyBytes(password, salt);
+  try {
+    return { candidate: await importVaultKey(bytes), session: { salt, bytes: Array.from(bytes) } };
+  } finally {
+    bytes.fill(0);
+  }
+}
+
 $('unlock-form').addEventListener('submit', event => {
   event.preventDefault();
   void run(async () => {
@@ -187,15 +204,10 @@ $('unlock-form').addEventListener('submit', event => {
       throw new Error('The vault changed in another window. Try again.');
     }
     const source = envelope || pendingBackup;
-    if (!source && (password.length < 8 || password.length > 12 || password !== confirmation)) {
-      throw new Error('Use 8 to 12 characters and enter the same password twice.');
-    }
+    if (!source) validateNewPassword(password, confirmation);
 
     const salt = source ? validateEnvelope(source).salt : newSalt();
-    const bytes = await deriveKeyBytes(password, salt);
-    const candidate = await importVaultKey(bytes);
-    const session = { salt, bytes: Array.from(bytes) };
-    bytes.fill(0);
+    const { candidate, session } = await prepareUnlock(password, salt);
     let unlocked = [];
     if (source) {
       try {
@@ -212,6 +224,35 @@ $('unlock-form').addEventListener('submit', event => {
     }
     await chrome.storage.session.set({ [sessionKey]: session });
     showWorkspace(candidate, unlocked);
+  });
+});
+
+$('change-password').addEventListener('submit', event => {
+  event.preventDefault();
+  void run(async () => {
+    if (!key) return;
+    const password = $('new-master').value;
+    validateNewPassword(password, $('new-confirm').value);
+    const previous = envelope;
+    const currentEntries = entries;
+    const revision = lockRevision;
+    const salt = newSalt();
+    const { candidate, session } = await prepareUnlock(password, salt);
+    const next = await seal(currentEntries, candidate, salt);
+    await commit(next, previous);
+    envelope = next;
+    $('change-password').reset();
+    $('password-settings').open = false;
+    try {
+      if (revision === lockRevision) {
+        await chrome.storage.session.set({ [sessionKey]: session });
+        if (revision === lockRevision) key = candidate;
+      }
+    } catch {
+      lock();
+      throw new Error('Password changed. Unlock again with your new password.');
+    }
+    status('Master password changed.');
   });
 });
 
